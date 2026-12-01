@@ -14,4 +14,10 @@ I iniitally forgot about validating a file by its header so I made sure to do th
 
 Next session, I'll work on reading and writing a node and its fields as a 512-byte block.
 
+## 11/30/2026 8:11 pm
+
+Now that the empty index file and reading its header are done, I'll work on reading and writing individual nodes. For this to work, each node needs its block ID, parent ID, number of key/value pairs, 19 key slots, 19 value slots, and 20 child pointers to be functional. I'll store these fields in the required order using the 8-byte big-endian integers and pad remaining space so the node takes up 512 bytes without being empty.
+
+Additionally, I'll use the block ID multiplied by 512 to find where a node belongs in the file. One thing I need to be careful about is keeping block 0 reserved for the header so writing a node doesn't overwrite. Like I said before, I'll work with individual node blocks rather than getting the entire tree in memory.
+
 
