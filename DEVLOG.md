@@ -6,4 +6,12 @@ The index file has to use 512-byte blocks, witth the header in block 0 and each 
 
 Next session, I'll work on the create command to make an empty index file, check its header, and make sure it does not overwrite an existing file.
 
+## 11/30/2026 6:36 pm
+
+I added the create command in project3.py and a function to read the header back. Creating an index writes one 512-byte block with the magic number 4348PRJ3, root ID 0, and next block ID 1. The numeric fields use the 8-byte big-endian integers and the file is opened in exclusive creation mode so an existing file stays unchanged. The program also reports errors for incorrect arguments and file paths.
+
+I iniitally forgot about validating a file by its header so I made sure to do that when I was looking through the code. That was the biggest problem I had here for this session.
+
+Next session, I'll work on reading and writing a node and its fields as a 512-byte block.
+
 
