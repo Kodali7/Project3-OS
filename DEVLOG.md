@@ -16,8 +16,18 @@ Next session, I'll work on reading and writing a node and its fields as a 512-by
 
 ## 11/30/2026 8:11 pm
 
-Now that the empty index file and reading its header are done, I'll work on reading and writing individual nodes. For this to work, each node needs its block ID, parent ID, number of key/value pairs, 19 key slots, 19 value slots, and 20 child pointers to be functional. I'll store these fields in the required order using the 8-byte big-endian integers and pad remaining space so the node takes up 512 bytes without being empty.
+Now that the empty index file and reading its header are done, I'll work on reading and writing individual nodes. For this to work, each node needs its block ID, parent ID, number of key/value pairs, 19 key slots, 19 value slots, and 20 child pointers to be functional. I'll store these fields in the required order using the 8-byte big-endian integers and pad remaining space so the node takes up exactly 512 bytes.
 
 Additionally, I'll use the block ID multiplied by 512 to find where a node belongs in the file. One thing I need to be careful about is keeping block 0 reserved for the header so writing a node doesn't overwrite. Like I said before, I'll work with individual node blocks rather than getting the entire tree in memory.
+
+## 11/30/2026 10:26 pm
+
+I added node class with the block ID, parent ID, number of key/value pairs, and fixed slots for keys, values, and child pointers. The read_node and write_node functions use the block ID to find the node's position in the file and each node stores its fields as 8-byte big-endian integers and fills the unused space with zero padding so the block stays 512 bytes.
+
+Also, writing a new node appends it and updates the next block ID in the header while rewriting an existing node keeps that ID the same since it does not add another block in our tree. Block 0 stays reserved for the header like we need, and the functions reject invalid node fields, incomplete node blocks, and attempts to skip blocks when adding a node to deal with problematic input.
+
+I didn't run into problems really but making sure the code worked on logic worked was the hard part because I kept forgetting the area for which I was storing data.
+
+FOr the next session, I'll work on inserting and searching for key/value pairs while the tree fits in one node.
 
 

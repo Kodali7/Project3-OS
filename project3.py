@@ -4,6 +4,21 @@ import sys
 
 BLOCK_SIZE = 512
 MAGIC_NUMBER = b"4348PRJ3"
+MAX_KEYS = 19
+MAX_CHILDREN = 20
+MAX_INTEGER = (1 << 64) - 1
+
+
+class Node: # node details
+    def __init__(self, block_id, parent_id=0):
+        self.block_id = block_id
+        self.parent_id = parent_id
+        self.num_keys = 0
+        # keep all the slots here even when the node is still empty
+        self.keys = [0] * MAX_KEYS
+        self.values = [0] * MAX_KEYS
+        self.children = [0] * MAX_CHILDREN
+
 
 def create_index(filename):
     root_id = 0
@@ -34,6 +49,80 @@ def read_header(index_file):
         raise ValueError("Invalid block IDs in index file header")
 
     return root_id, next_block_id
+
+
+def validate_node(node):
+    # catch bad fields before writing so we dont change the file
+    if (len(node.keys) != MAX_KEYS or len(node.values) != MAX_KEYS
+            or len(node.children) != MAX_CHILDREN):
+        raise ValueError("Incorrect number of slots in node")
+
+    numbers = [node.block_id, node.parent_id, node.num_keys]
+    numbers += node.keys + node.values + node.children
+    for number in numbers:
+        if not isinstance(number, int) or not 0 <= number <= MAX_INTEGER:
+            raise ValueError("Node fields must be unsigned 64-bit integers")
+
+    if node.block_id == 0:
+        raise ValueError("Block 0 is reserved for the header")
+    if node.num_keys > MAX_KEYS:
+        raise ValueError("A node cannot hold more than 19 key/value pairs")
+    if node.parent_id == node.block_id:
+        raise ValueError("A node cannot be its own parent")
+
+
+def read_node(index_file, block_id):
+    if not isinstance(block_id, int) or block_id < 1:
+        raise ValueError("Node block ID must be a positive integer")
+    _, next_block_id = read_header(index_file)
+    if block_id >= next_block_id:
+        raise ValueError("Node block has not been allocated")
+
+    index_file.seek(block_id * BLOCK_SIZE)
+    block = index_file.read(BLOCK_SIZE)
+    if len(block) != BLOCK_SIZE:
+        raise ValueError("Incomplete node block")
+
+    # only the first 488 bytes hold fields, the rest is unued
+    numbers = [int.from_bytes(block[offset:offset + 8], "big")
+               for offset in range(0, 488, 8)]
+    node = Node(numbers[0], numbers[1])
+    node.num_keys = numbers[2]
+    # put the keys, values and children back into their own lists
+    node.keys = numbers[3:22]
+    node.values = numbers[22:41]
+    node.children = numbers[41:61]
+    if node.block_id != block_id:
+        raise ValueError("Stored node ID does not match its block")
+    validate_node(node)
+    return node
+
+
+def write_node(index_file, node):
+    validate_node(node)
+    _, next_block_id = read_header(index_file)
+    if node.block_id > next_block_id:
+        raise ValueError("New nodes must be appended without skipping blocks")
+    if node.block_id == next_block_id and next_block_id == MAX_INTEGER:
+        raise ValueError("No more block IDs are available")
+
+    # the file should end where the next free block starts
+    index_file.seek(0, 2)
+    if index_file.tell() != next_block_id * BLOCK_SIZE:
+        raise ValueError("Index file size does not match its header")
+
+    numbers = [node.block_id, node.parent_id, node.num_keys]
+    numbers += node.keys + node.values + node.children
+    block = b"".join(number.to_bytes(8, "big") for number in numbers)
+    block = block.ljust(BLOCK_SIZE, b"\x00")
+    # block 0 stays for the header, nodes start at block 1
+    index_file.seek(node.block_id * BLOCK_SIZE)
+    index_file.write(block)
+
+    if node.block_id == next_block_id:
+        # only move the next block id when we actually added a new node
+        index_file.seek(16)
+        index_file.write((next_block_id + 1).to_bytes(8, "big"))
 
 
 def main():
