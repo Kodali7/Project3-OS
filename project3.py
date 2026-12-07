@@ -124,22 +124,118 @@ def write_node(index_file, node):
         index_file.seek(16)
         index_file.write((next_block_id + 1).to_bytes(8, "big"))
 
+def validate_unsigned(number):
+    if not isinstance(number, int) or not 0<=number<=MAX_INTEGER:
+        raise ValueError("Keys and values must be unsigned 64-bit integers")
+
+def parse_unsigned(text):
+    try:
+        number = int(text)
+        validate_unsigned(number)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("Expected an integer from 0 to 18446744073709551615") from error
+    return number
+
+
+def read_single_root(index_file):
+    root_id, next_block_id = read_header(index_file)
+    index_file.seek(0, 2)
+    if index_file.tell() != next_block_id * BLOCK_SIZE:
+        raise ValueError("Index file size does not match its header")
+
+    if root_id == 0:
+        if next_block_id != 1:
+            raise ValueError("Empty index has allocated nodes but no root")
+        return None
+
+    # splitting comes later,so dont treat a bigger tree like one leaf
+    if next_block_id != 2:
+        raise ValueError("Only single-node trees are supported so far")
+    node = read_node(index_file, root_id)
+    if node.parent_id != 0 or node.num_keys == 0:
+        raise ValueError("Invalid root node")
+    if any(node.children):
+        raise ValueError("Only single-node trees are supported so far")
+    for position in range(1, node.num_keys):
+        if node.keys[position - 1] >= node.keys[position]:
+            raise ValueError("Root keys must be in increasing order")
+    return node
+
+
+def insert_index(filename, key, value):
+    validate_unsigned(key)
+    validate_unsigned(value)
+    with open(filename, "r+b") as index_file:
+        node = read_single_root(index_file)
+        new_root = node is None
+        if new_root:
+            node = Node(1)
+
+        position = 0
+        while position < node.num_keys and node.keys[position] < key:
+            position += 1
+        if position < node.num_keys and node.keys[position] == key:
+            raise ValueError(f"Key{key} already exists")
+        if node.num_keys ==MAX_KEYS:
+            raise ValueError("Node is full; node splitting is not implemented yet")
+
+        # move both together so a key doesnt end up with someone elses value
+        for slot in range(node.num_keys, position,-1):
+            node.keys[slot] = node.keys[slot -1]
+            node.values[slot] = node.values[slot- 1]
+        node.keys[position] = key
+        node.values[position] = value
+        node.num_keys += 1
+        write_node(index_file, node)
+
+        if new_root:
+            # save the rootid after node has been written
+            index_file.seek(8)
+            index_file.write(node.block_id.to_bytes(8,"big"))
+
+
+def search_index(filename, key):
+    validate_unsigned(key)
+    with open(filename, "rb") as index_file:
+        node = read_single_root(index_file)
+        if node is not None:
+            # unused slots are zeros too, only look at the actual pairs
+            for position in range(node.num_keys):
+                if node.keys[position] == key:
+                    return key, node.values[position]
+                if node.keys[position] > key:
+                    break
+    raise ValueError(f"Key {key} not found")
+
 
 def main():
     parser = argparse.ArgumentParser(description="Manage a B-tree index file.")
     commands = parser.add_subparsers(dest="command", required=True)
     create_parser = commands.add_parser("create", help="Create an empty index file")
     create_parser.add_argument("filename", help="Name of the new index file")
+    insert_parser = commands.add_parser("insert", help="Insert a key/value pair")
+    insert_parser.add_argument("filename", help="Name of the index file")
+    insert_parser.add_argument("key", type=parse_unsigned)
+    insert_parser.add_argument("value", type=parse_unsigned)
+    search_parser = commands.add_parser("search", help="Search for a key")
+    search_parser.add_argument("filename", help="Name of the index file")
+    search_parser.add_argument("key", type=parse_unsigned)
     args = parser.parse_args()
 
     try:
         if args.command == "create":
             create_index(args.filename)
+            print(f"Created index file: {args.filename}")
+        elif args.command =="insert":
+            insert_index(args.filename, args.key, args.value)
+            print(f"Inserted key/value pair: {args.key},{args.value}")
+        elif args.command == "search":
+            key, value = search_index(args.filename, args.key)
+            print(f"{key},{value}")
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    print(f"Created index file: {args.filename}")
     return 0
 
 

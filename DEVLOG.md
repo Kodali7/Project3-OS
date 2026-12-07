@@ -36,4 +36,12 @@ Now that the reading/writing node blocks are done, I'm going to work on the inse
 
 For searching, I'll read from the root node and look through its used key slots. If the key we want is found, the program would have to print its key/value pair or report an error. We might not always find the key so I have to account for invalid data.
 
+## 12/06/2026 10:41 pm
+
+I added the insert and search commands for a tree that fits in one node; the first insertion creates the root node and saves its block ID in the header and later insertions keep the keys sorted by moving the keys and values together before saving the node back to the file. The search reads the root and prints the matching key/value pair if found or reports an error when the key is not found to handle the invalid part.
+
+One thing I neded to account for was keeping each value with its key when making room for a new pair. I also made sure the search uses the key count instead of all 19 slots. Right now, duplicate keys are rejected and a full node says that splitting is needed before we can add another pair.
+
+In the next session, I'll work on splitting full nodes and updating insertion and search to handle a tree that has multiple levels.
+
 
