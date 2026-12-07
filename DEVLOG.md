@@ -44,4 +44,9 @@ One thing I neded to account for was keeping each value with its key when making
 
 In the next session, I'll work on splitting full nodes and updating insertion and search to handle a tree that has multiple levels.
 
+## 12/07/2026 5:26 pm
+
+In this session, I'm going to be working on splitting full nodes so that the tree can keep growing past the 19 pairs. To do that, I'll move the middle key/value pair into the parent and leave nine pairs in each of the two child nodes. If the root is full, I'll have to create a new root and update its ID in the header to keep trck. I'll also move the child pointers with the split and update the parents ids of any children that change parents
+
+When we insert, I'll split full nodes before going through them so there is room for the new pair we are adding. With search, we'll follow the child pointer for key's range until it finds the key or reaches leaf. That should properlly take care of what we need to do in this session.
 
