@@ -30,4 +30,10 @@ I didn't run into problems really but making sure the code worked on logic worke
 
 FOr the next session, I'll work on inserting and searching for key/value pairs while the tree fits in one node.
 
+## 12/06/2026 10:00 pm
+
+Now that the reading/writing node blocks are done, I'm going to work on the insert and search commands. For the first insertion, I would have to create the root node and save its block ID in the header. After that, I'll insert keys in sorted order and move their values with them so that each key still has the right value. I'll use the node functions from the last session to save the changes to the file.
+
+For searching, I'll read from the root node and look through its used key slots. If the key we want is found, the program would have to print its key/value pair or report an error. We might not always find the key so I have to account for invalid data.
+
 
