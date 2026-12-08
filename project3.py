@@ -307,7 +307,7 @@ def search_index(filename, key):
     raise ValueError(f"Key {key} not found")
 
 
-def traverse_tree(index_file, block_id, parent_id):
+def traverse_tree(index_file, block_id, parent_id, output_file=None):
     node = read_tree_node(index_file, block_id, parent_id)
     key_count = node.num_keys
     del node
@@ -321,9 +321,9 @@ def traverse_tree(index_file, block_id, parent_id):
         # dont keep the parent node in memory while visiting its child
         del node
         if child_id != 0:
-            traverse_tree(index_file, child_id, block_id)
+            traverse_tree(index_file, child_id, block_id, output_file)
         if position < key_count:
-            print(f"{key},{value}")
+            print(f"{key},{value}", file=output_file)
 
 
 def print_index(filename):
@@ -355,6 +355,18 @@ def load_index(filename, csv_filename):
     return count
 
 
+def extract_index(filename, csv_filename):
+    with open(filename, "rb") as index_file:
+        root_id = check_index(index_file)
+        if root_id != 0:
+            node = read_tree_node(index_file, root_id, 0)
+            del node
+
+        with open(csv_filename, "x", encoding="utf-8", newline="") as output_file:
+            if root_id != 0:
+                traverse_tree(index_file, root_id, 0, output_file)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Manage a B-tree index file.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -372,6 +384,9 @@ def main():
     load_parser = commands.add_parser("load", help="Load key/value pairs from a CSV file")
     load_parser.add_argument("filename", help="Name of the index file")
     load_parser.add_argument("csv_filename", help="Name of the input CSV file")
+    extract_parser = commands.add_parser("extract", help="Save all key/value pairs to a new CSV file")
+    extract_parser.add_argument("filename", help="Name of the index file")
+    extract_parser.add_argument("csv_filename", help="Name of the new output CSV file")
     args = parser.parse_args()
 
     try:
@@ -389,6 +404,9 @@ def main():
         elif args.command == "load":
             count = load_index(args.filename, args.csv_filename)
             print(f"Loaded {count} key/value pairs")
+        elif args.command == "extract":
+            extract_index(args.filename, args.csv_filename)
+            print(f"Extracted key/value pairs to: {args.csv_filename}")
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
