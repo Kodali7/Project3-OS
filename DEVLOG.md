@@ -58,3 +58,8 @@ I found that updating the moved children's parent ids needed me to do a separate
 
 Next session, I'll work on traversing the tree and adding the print command to display all the key/value pairs in order.
 
+## 12/08/2026 11:32 am
+
+For print to work, I'll visit each child subtree before printing the key that comes after it, including the last child after the node's final key. This should include the pairs stored in the internal nodes as well as the leaves. This would allow me to get everything and not skip data.
+
+I'll hae to keep track of block ids and positions rather than holding all the nodes along the path in memory. Before I go to a child, I'll release the current node and read it again when needed so the traversal stays within the three-node limit that we have. I'll also have to handle cases like when the tree is empty, not modify anything, etc.
