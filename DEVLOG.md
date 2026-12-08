@@ -77,3 +77,11 @@ Next session, I'll work on loading key/value pairs from a CSV file using the ins
 For this sesssion, I'll add the load command so that the program can read key/value pairs from the csv file and insert them into an existing index. Each row should contain two fields to use which is a key and a value. I'll convert both into unsigned 8-byte integers like we are storing and use the existing insert function. The rest of the logic involving sorting, splitting, and duplicate handling should stay the same.
 
 I'll process one row at a time instead of loading the whole CSV into memory. To handle problems, I'll have the code return errors if file is missing, index invalid, or a row has incorrect data. If I find that a row can't be inserted, I'll also stop and report which row caused the problem. I'll keep the previous successful rows stay in the tree
+
+## 12/08/2026 2:25 pm
+
+I added the load command using Python's csv module to read one record at a time and each record needs a key/value, which get converted to ints and passed to the existing insert method. The rest of the logic like I said earlier still stays the same.
+
+The function validates the index before reading the CSV even if the CSV is empty and if a record has the wrong fields, invalid numbers, etc loading stops and reports the CSV line that caused the problem. The previous good lines still stay in the tree.
+
+Next session, I'll work on extracting the pairs to a CSV file and finishing the remaining project details.

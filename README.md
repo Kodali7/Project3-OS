@@ -6,6 +6,7 @@ Run with Python 3; no extra packages are required:
 python3 project3.py create test.idx
 python3 project3.py insert test.idx 15 100
 python3 project3.py search test.idx 15
+python3 project3.py load test.idx input.csv
 python3 project3.py print test.idx
 ```
 
@@ -19,5 +20,5 @@ post-coding commit with the changes and devlog reflection. The seven sessions ar
 3. Insert and search while the tree fits in one node (completed).
 4. Split nodes and handle insertion and search across multiple levels within the three-node memory limit (completed).
 5. Traverse the tree and implement print (completed).
-6. Load key/value pairs from CSV using the insertion code.
+6. Load key/value pairs from CSV using the insertion code (completed).
 7. Extract to CSV and check all commands, error handling, and larger trees.

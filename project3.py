@@ -1,4 +1,5 @@
 import argparse
+import csv
 import sys
 
 
@@ -331,6 +332,28 @@ def print_index(filename):
         if root_id != 0:
             traverse_tree(index_file, root_id, 0)
 
+def load_index(filename, csv_filename):
+    with open(filename, "rb") as index_file:
+        root_id = check_index(index_file)
+        if root_id != 0:
+            node = read_tree_node(index_file, root_id, 0)
+            del node
+
+    count = 0
+    with open(csv_filename, "r", encoding="utf-8", newline="") as input_file:
+        reader = csv.reader(input_file, strict=True)
+        try:
+            for row in reader:
+                if len(row) != 2:
+                    raise ValueError("Expected a key and value separated by a comma")
+                key = int(row[0])
+                value = int(row[1])
+                insert_index(filename, key, value)
+                count += 1
+        except (ValueError, csv.Error, OSError) as error:
+            raise ValueError(f"CSV line {max(1, reader.line_num)}: {error}") from error
+    return count
+
 
 def main():
     parser = argparse.ArgumentParser(description="Manage a B-tree index file.")
@@ -346,6 +369,9 @@ def main():
     search_parser.add_argument("key", type=parse_unsigned)
     print_parser = commands.add_parser("print", help="Print all key/value pairs in order")
     print_parser.add_argument("filename", help="Name of the index file")
+    load_parser = commands.add_parser("load", help="Load key/value pairs from a CSV file")
+    load_parser.add_argument("filename", help="Name of the index file")
+    load_parser.add_argument("csv_filename", help="Name of the input CSV file")
     args = parser.parse_args()
 
     try:
@@ -360,6 +386,9 @@ def main():
             print(f"{key},{value}")
         elif args.command == "print":
             print_index(args.filename)
+        elif args.command == "load":
+            count = load_index(args.filename, args.csv_filename)
+            print(f"Loaded {count} key/value pairs")
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
