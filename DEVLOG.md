@@ -71,3 +71,9 @@ I added the print command and a traversal function that visits each child subtre
 In the traversal, it releases the current node before going into a child and reads it again when needed. This keeps the earlier node objects out of memory while still remembering where to continue the traversal. The function calls itself for each child and prints each pair directly instead of collecting the whole tree's output first.
 
 Next session, I'll work on loading key/value pairs from a CSV file using the insertion code.
+
+## 12/08/2026 2:02 pm
+
+For this sesssion, I'll add the load command so that the program can read key/value pairs from the csv file and insert them into an existing index. Each row should contain two fields to use which is a key and a value. I'll convert both into unsigned 8-byte integers like we are storing and use the existing insert function. The rest of the logic involving sorting, splitting, and duplicate handling should stay the same.
+
+I'll process one row at a time instead of loading the whole CSV into memory. To handle problems, I'll have the code return errors if file is missing, index invalid, or a row has incorrect data. If I find that a row can't be inserted, I'll also stop and report which row caused the problem. I'll keep the previous successful rows stay in the tree
