@@ -85,3 +85,9 @@ I added the load command using Python's csv module to read one record at a time 
 The function validates the index before reading the CSV even if the CSV is empty and if a record has the wrong fields, invalid numbers, etc loading stops and reports the CSV line that caused the problem. The previous good lines still stay in the tree.
 
 Next session, I'll work on extracting the pairs to a CSV file and finishing the remaining project details.
+
+## 12/08/2026 2:28 pm
+
+In this session, I'll add the extract command to save every key/value pair from the index to a CSV file (basically opposite of what we did previously). I'll have to use the traversal order from print so that the pairs stay sorted. I'll make sure to write one pair at a time without loading entire tree in memory. The output file should be new so an existing file stays unchanged.
+
+Aside from that, the rest of the work left is to just make sure everything still works with each other without breaking and extract handles the logic between the methods.
