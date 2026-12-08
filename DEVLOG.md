@@ -63,3 +63,11 @@ Next session, I'll work on traversing the tree and adding the print command to d
 For print to work, I'll visit each child subtree before printing the key that comes after it, including the last child after the node's final key. This should include the pairs stored in the internal nodes as well as the leaves. This would allow me to get everything and not skip data.
 
 I'll hae to keep track of block ids and positions rather than holding all the nodes along the path in memory. Before I go to a child, I'll release the current node and read it again when needed so the traversal stays within the three-node limit that we have. I'll also have to handle cases like when the tree is empty, not modify anything, etc.
+
+## 12/08/2026 11:50 am
+
+I added the print command and a traversal function that visits each child subtree before its following key/value pair; it also visits the final child after node's last pair so the output includes the data from internal nodes and leaves in correct order. Each pair is also printed as key and value on its own line. An empty tree would print nothing, and the index is opened only for reading without any changes.
+
+In the traversal, it releases the current node before going into a child and reads it again when needed. This keeps the earlier node objects out of memory while still remembering where to continue the traversal. The function calls itself for each child and prints each pair directly instead of collecting the whole tree's output first.
+
+Next session, I'll work on loading key/value pairs from a CSV file using the insertion code.

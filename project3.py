@@ -306,6 +306,32 @@ def search_index(filename, key):
     raise ValueError(f"Key {key} not found")
 
 
+def traverse_tree(index_file, block_id, parent_id):
+    node = read_tree_node(index_file, block_id, parent_id)
+    key_count = node.num_keys
+    del node
+
+    for position in range(key_count+1):
+        node = read_tree_node(index_file, block_id, parent_id)
+        child_id = node.children[position]
+        if position < key_count:
+            key = node.keys[position]
+            value = node.values[position]
+        # dont keep the parent node in memory while visiting its child
+        del node
+        if child_id != 0:
+            traverse_tree(index_file, child_id, block_id)
+        if position < key_count:
+            print(f"{key},{value}")
+
+
+def print_index(filename):
+    with open(filename, "rb") as index_file:
+        root_id = check_index(index_file)
+        if root_id != 0:
+            traverse_tree(index_file, root_id, 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Manage a B-tree index file.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -318,6 +344,8 @@ def main():
     search_parser = commands.add_parser("search", help="Search for a key")
     search_parser.add_argument("filename", help="Name of the index file")
     search_parser.add_argument("key", type=parse_unsigned)
+    print_parser = commands.add_parser("print", help="Print all key/value pairs in order")
+    print_parser.add_argument("filename", help="Name of the index file")
     args = parser.parse_args()
 
     try:
@@ -330,6 +358,8 @@ def main():
         elif args.command == "search":
             key, value = search_index(args.filename, args.key)
             print(f"{key},{value}")
+        elif args.command == "print":
+            print_index(args.filename)
     except (OSError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
