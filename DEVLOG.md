@@ -50,3 +50,11 @@ In this session, I'm going to be working on splitting full nodes so that the tre
 
 When we insert, I'll split full nodes before going through them so there is room for the new pair we are adding. With search, we'll follow the child pointer for key's range until it finds the key or reaches leaf. That should properlly take care of what we need to do in this session.
 
+## 12/07/2026 6:53 pm
+
+Splitting works so we're not capped at 19. The split moves the middle key/value pair into the parent and leaves nine pairs on each side (balance). When the root fills up, the program will now create a new root and saves its ID in the header. Before we insert, we will split full children before going down and search follows child pointers through the different levels to find a key.
+
+I found that updating the moved children's parent ids needed me to do a separate step because the parent and the two halves already use all three nodes allowed in memory. To do that, I saved those nodes and released them before reading moved children to update their parent ids.
+
+Next session, I'll work on traversing the tree and adding the print command to display all the key/value pairs in order.
+

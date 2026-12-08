@@ -16,7 +16,7 @@ post-coding commit with the changes and devlog reflection. The seven sessions ar
 1. Create an empty index file and read its header (completed).
 2. Read and write node blocks, including their IDs, keys, values, and child pointers (completed).
 3. Insert and search while the tree fits in one node (completed).
-4. Split nodes and handle insertion and search across multiple levels within the three-node memory limit.
+4. Split nodes and handle insertion and search across multiple levels within the three-node memory limit (completed).
 5. Traverse the tree and implement print.
 6. Load key/value pairs from CSV using the insertion code.
 7. Extract to CSV and check all commands, error handling, and larger trees.

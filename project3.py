@@ -6,6 +6,7 @@ BLOCK_SIZE = 512
 MAGIC_NUMBER = b"4348PRJ3"
 MAX_KEYS = 19
 MAX_CHILDREN = 20
+MIN_DEGREE = 10
 MAX_INTEGER = (1 << 64) - 1
 
 
@@ -137,7 +138,7 @@ def parse_unsigned(text):
     return number
 
 
-def read_single_root(index_file):
+def check_index(index_file):
     root_id, next_block_id = read_header(index_file)
     index_file.seek(0, 2)
     if index_file.tell() != next_block_id * BLOCK_SIZE:
@@ -146,65 +147,162 @@ def read_single_root(index_file):
     if root_id == 0:
         if next_block_id != 1:
             raise ValueError("Empty index has allocated nodes but no root")
-        return None
+    return root_id
 
-    # splitting comes later,so dont treat a bigger tree like one leaf
-    if next_block_id != 2:
-        raise ValueError("Only single-node trees are supported so far")
-    node = read_node(index_file, root_id)
-    if node.parent_id != 0 or node.num_keys == 0:
-        raise ValueError("Invalid root node")
-    if any(node.children):
-        raise ValueError("Only single-node trees are supported so far")
+
+def read_tree_node(index_file, block_id, parent_id):
+    node = read_node(index_file, block_id)
+    if node.parent_id != parent_id or node.num_keys == 0:
+        raise ValueError("Invalid node parent or key count")
+    if parent_id != 0 and node.num_keys < MIN_DEGREE - 1:
+        raise ValueError("Non-root node has too few keys")
     for position in range(1, node.num_keys):
         if node.keys[position - 1] >= node.keys[position]:
-            raise ValueError("Root keys must be in increasing order")
+            raise ValueError("Node keys must be in increasing order")
+    if any(node.children):
+        _, next_block_id = read_header(index_file)
+        if any(child < 1 or child >= next_block_id or child == block_id
+               for child in node.children[:node.num_keys + 1]):
+            raise ValueError("Invalid child pointer")
+        if any(node.children[node.num_keys + 1:]):
+            raise ValueError("Unused child pointers must be zero")
     return node
+
+
+def find_pair(index_file, root_id, key):
+    block_id = root_id
+    parent_id = 0
+    while block_id != 0:
+        node = read_tree_node(index_file, block_id, parent_id)
+        position = 0
+        while position < node.num_keys and node.keys[position] < key:
+            position += 1
+        if position < node.num_keys and node.keys[position] == key:
+            return key, node.values[position]
+        parent_id = block_id
+        block_id = node.children[position]
+        del node
+    return None
+
+
+def split_child(index_file, parent_id, position):
+    parent = read_node(index_file, parent_id)
+    left = read_node(index_file, parent.children[position])
+    if parent.num_keys == MAX_KEYS or left.num_keys != MAX_KEYS:
+        raise ValueError("Split needs a full child and room in its parent")
+
+    _, next_block_id = read_header(index_file)
+    right = Node(next_block_id, parent_id)
+    middle = MIN_DEGREE-1
+    middle_key = left.keys[middle]
+    middle_value = left.values[middle]
+    right.num_keys = middle
+
+    right.keys[:middle] = left.keys[MIN_DEGREE:]
+    right.values[:middle] = left.values[MIN_DEGREE:]
+    right.children[:MIN_DEGREE] = left.children[MIN_DEGREE:]
+    left.num_keys =middle
+    left.parent_id =parent_id
+    left.keys[middle:] = [0] * MIN_DEGREE
+    left.values[middle:] = [0] *MIN_DEGREE
+    left.children[MIN_DEGREE:] = [0] * MIN_DEGREE
+
+    for slot in range(parent.num_keys, position, -1):
+        parent.keys[slot] = parent.keys[slot - 1]
+        parent.values[slot] = parent.values[slot - 1]
+    for slot in range(parent.num_keys + 1, position + 1, -1):
+        parent.children[slot] = parent.children[slot - 1]
+    parent.keys[position] = middle_key
+    parent.values[position] = middle_value
+    parent.children[position + 1] = right.block_id
+    parent.num_keys += 1
+
+    write_node(index_file, right)
+    write_node(index_file, left)
+    write_node(index_file, parent)
+    moved_children = [child_id for child_id in right.children if child_id != 0]
+    right_id = right.block_id
+    # free these three before reading any of the moved children
+    del parent, left, right
+    for child_id in moved_children:
+        child = read_node(index_file, child_id)
+        child.parent_id = right_id
+        write_node(index_file, child)
+        del child
 
 
 def insert_index(filename, key, value):
     validate_unsigned(key)
     validate_unsigned(value)
     with open(filename, "r+b") as index_file:
-        node = read_single_root(index_file)
-        new_root = node is None
-        if new_root:
+        root_id = check_index(index_file)
+        if root_id == 0:
             node = Node(1)
-
-        position = 0
-        while position < node.num_keys and node.keys[position] < key:
-            position += 1
-        if position < node.num_keys and node.keys[position] == key:
-            raise ValueError(f"Key{key} already exists")
-        if node.num_keys ==MAX_KEYS:
-            raise ValueError("Node is full; node splitting is not implemented yet")
-
-        # move both together so a key doesnt end up with someone elses value
-        for slot in range(node.num_keys, position,-1):
-            node.keys[slot] = node.keys[slot -1]
-            node.values[slot] = node.values[slot- 1]
-        node.keys[position] = key
-        node.values[position] = value
-        node.num_keys += 1
-        write_node(index_file, node)
-
-        if new_root:
-            # save the rootid after node has been written
+            node.num_keys = 1
+            node.keys[0] = key
+            node.values[0] = value
+            write_node(index_file, node)
             index_file.seek(8)
-            index_file.write(node.block_id.to_bytes(8,"big"))
+            index_file.write(node.block_id.to_bytes(8, "big"))
+            return
+
+        # find duplicates before splitting so a rejected insert leaves the file alone
+        if find_pair(index_file, root_id, key) is not None:
+            raise ValueError(f"Key {key} already exists")
+        node = read_tree_node(index_file, root_id, 0)
+        root_full = node.num_keys == MAX_KEYS
+        del node
+        if root_full:
+            _, new_root_id = read_header(index_file)
+            node = Node(new_root_id)
+            node.children[0] = root_id
+            write_node(index_file, node)
+            del node
+            split_child(index_file, new_root_id, 0)
+            root_id = new_root_id
+            index_file.seek(8)
+            index_file.write(root_id.to_bytes(8, "big"))
+
+        block_id = root_id
+        parent_id = 0
+        while True:
+            node = read_tree_node(index_file, block_id, parent_id)
+            position = 0
+            while position < node.num_keys and node.keys[position] < key:
+                position += 1
+            if node.children[0] == 0:
+                for slot in range(node.num_keys, position, -1):
+                    node.keys[slot] = node.keys[slot - 1]
+                    node.values[slot] = node.values[slot - 1]
+                node.keys[position] = key
+                node.values[position] = value
+                node.num_keys += 1
+                write_node(index_file, node)
+                return
+
+            child_id = node.children[position]
+            del node
+            child = read_tree_node(index_file, child_id, block_id)
+            child_full = child.num_keys == MAX_KEYS
+            del child
+            if child_full: #gotta split now
+                split_child(index_file, block_id, position)
+                node = read_tree_node(index_file, block_id, parent_id)
+                if key > node.keys[position]:
+                    position += 1
+                child_id = node.children[position]
+                del node
+            parent_id = block_id
+            block_id = child_id
 
 
 def search_index(filename, key):
     validate_unsigned(key)
     with open(filename, "rb") as index_file:
-        node = read_single_root(index_file)
-        if node is not None:
-            # unused slots are zeros too, only look at the actual pairs
-            for position in range(node.num_keys):
-                if node.keys[position] == key:
-                    return key, node.values[position]
-                if node.keys[position] > key:
-                    break
+        root_id = check_index(index_file)
+        pair = find_pair(index_file, root_id, key)
+        if pair is not None:
+            return pair
     raise ValueError(f"Key {key} not found")
 
 
